@@ -8,17 +8,17 @@ A module providing utilities for the Python packages 👉`calib-board` and 👉`
 
 ## 📦 Contents
 
-- 🏗️ Installation
-- 📖 How to Use: `calibrate-intrinsics`
-   - 📚 Preparation
-   - ⚡ Running Internal Calibration
-   - 📊 Output
-- 📖 How to Use: `eval-calib`
-   - 📚 Preparation
-   - ⚡ Running Calibration Evaluation
-   - 📊 Output
-- 🎫 License
-- 🤝 Acknowledgments
+- 🏗️ [Installation](#%EF%B8%8F-installation)
+- 📖 [How to Use: `calibrate-intrinsics`](#-how-to-use-calibrate-intrinsics)
+   - 📚 [Preparation](#-preparation)
+   - ⚡ [Running Internal Calibration](#-running-internal-calibration)
+   - 📊 [Output](#-output)
+- 📖 [How to Use: `eval-calib`](#-how-to-use-eval-calib)
+   - 📚 [Preparation](#-preparation-1)
+   - ⚡ [Running Calibration Evaluation](#-running-calibration-evaluation)
+   - 📊 [Output](#-output-1)
+- 🎫 [License](#-license)
+- 🤝 [Acknowledgments](#-acknowledgments)
 
 ## 🏗️ Installation
 
