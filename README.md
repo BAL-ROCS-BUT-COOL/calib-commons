@@ -1,179 +1,189 @@
-# **calib-commons**
+# calib-commons
 
-A Python package of utilities for the Python packages [`calib-board`](https://github.com/tflueckiger/calib-board) and [`calib-proj`](https://github.com/tflueckiger/calib-proj) which perform **external calibration** of multi-camera systems, and some additional tools.
+A module providing utilities for the Python packages 👉`calib-board` and 👉`calib-proj` which perform **external calibration** 📐 of multi-camera systems. In Addition, this package also contains some CLI tools:
 
+- Internal Calibration: find the intrinsics parameters of a camera (via command `calibrate-intrinsics`).
 
+- Evaluate Calibration (intrinsics + extrinsics of a camera system) given some evaluation dataset (via command `calib-eval`).
 
-## **Package content**
+## 📦 Contents
 
-The package contains utilities for the Python packages [`calib-board`](https://github.com/tflueckiger/calib-board) and [`calib-proj`](https://github.com/tflueckiger/calib-proj). 
+- 🏗️ Installation
+- 📖 How to Use: `calibrate-intrinsics`
+   - 📚 Preparation
+   - ⚡ Running Internal Calibration
+   - 📊 Output
+- 📖 How to Use: `eval-calib`
+   - 📚 Preparation
+   - ⚡ Running Calibration Evaluation
+   - 📊 Output
+- 🎫 License
+- 🤝 Acknowledgments
 
-In addition, the packages provides some tools: 
-- [calibrate-intrinsics](#calibrate-intrinsics): CLI tool for automatic internal calibration of multiple cameras
-- [calib-eval](#calib-eval): script for evaluating a given calibration of a multi-camera system on an evaluation dataset
+## 🏗️ Installation
 
-
-## **Installation**
+Note: it is recommended to install this package through the external calibration meta-repository 👉`calibrate` to automatically get all the necessary dependencies! However, if this repository is installed standalone, the following steps are necessary:
 
 1. Clone the repository:
 
    ```bash
-   git clone https://github.com/tflueckiger/calib-commons.git
+   git clone https://github.com/BAL-ROCS-BUT-COOL/calib-commons.git
    cd calib-commons
-   pip install .
    ```
 
-2. Optional: Install in editable mode:
+2. Install the package and its requirements using `pip`:
 
    ```bash
-   pip install -e . --config-settings editable_mode=strict
+   pip install -e . 
    ```
-
-> Dependencies: if dependencies listed in requirements.txt are not satisfied, they will be automatically installed from PyPi.
-
----
+    > Note: using the `-e` flag installs this package in editable mode (recommended). This means that changes made locally to the files are immediately reflected when importing the modules in other scripts.
 
 
+## 📖 How to Use: `calibrate-intrinsics`
 
-## **calibrate-intrinsics**
-The package provide a command-line tool **calibrate-intrinsics** for automatic internal calibration of multiple cameras using either videos recordings or images of a moving chessboard.
-
-### **Option 1: Using Video Recordings**
-
-1. Place video recordings of a moving chessboard in a common directory:
-
-   ```plaintext
-   data_directory/
-   ├── camera1.mp4
-   ├── camera2.mp4
-   └── ...
-   ```
-
-2. Navigate to the directory:
-
-   ```bash
-   cd path_to_data_directory
-   ```
-
-3. Run the calibration command:
-
-   ```bash
-   calibrate-intrinsics --use_videos --square_size 0.03 --chessboard_width 11 --chessboard_height 8 --sampling_step 45
-   ```
+The package provide the command-line tool `calibrate-intrinsics` for automatic internal calibration of multiple cameras using either videos recordings or images of a moving chessboard with a known pattern.
 
 
-### **Option 2: Using Images**
+### 📚 Preparation
 
-1. Organize images of a moving chessboard into subfolders, one per camera:
+To run the internal calibration, footage of a calibration checkerboard is needed - either in the form of a short video or a series of images. The board should be positioned at different distances to the camera and at varying angles, all while being moved around the camera's field of view. However, the board must be entirely visible for detections to be possible. Such images or videos from multiple cameras are expected in the following format: 
 
-   ```plaintext
-   data_directory/
-   ├── camera1/
-   │   ├── frame1.jpg
-   │   ├── frame2.jpg
-   │   └── ...
-   ├── camera2/
-   │   ├── frame1.jpg
-   │   ├── frame2.jpg
-   │   └── ...
-   └── cameraN/
-       ├── frame1.jpg
-       ├── frame2.jpg
-       └── ...
-   ```
+when using videos:
 
-2. Navigate to the directory:
-
-   ```bash
-   cd path_to_data_directory
-   ```
-
-3. Execute the calibration command:
-
-   ```bash
-   calibrate-intrinsics --square_size 0.03 --chessboard_width 11 --chessboard_height 8
-   ```
-
-> Note that in this case the recordings are independent (no temporal synchronization required) and that the naming of the frames is free.
-
-> For detailed usage, run `calibrate-intrinsics --help`.
-
-### Output 
-The tool will create a result directory at the specified location (see `calibrate-intrinsics --help`), with a folder containing camera intrinsics in .json files, each containing a camera intrinsics matrix and distorsion coefficients in the [OpenCV convention](https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html).
 ```plaintext
-camera_intrinsics/
-├── camera1_intrinsics.json
-├── camera2_intrinsics.json
+input_folder/
+├── <camera_name_1>.mp4
+├── <camera_name_2>.mp4
 └── ...
 ```
 
----
-## **calib-eval**
-The package provide a script tool to evaluate a given calibration (= intrinsics + extrinsics) of a multi-camera systems obtained via any calibration method. 
+when using images:
 
-The **inputs** of the tool are: 
+```plaintext
+data_directory/
+├── <camera_name_1>/
+│   ├── 1.jpg
+│   ├── 2.jpg
+│   └── ...
+├── <camera_name_2>/
+│   ├── 1.jpg
+│   ├── 2.jpg
+│   └── ...
+└── ...
+```
+
+> Note: when suppyling videos, still frames are extracted from them according to a sampling step size.
+
+> Note: aim for around 100-500 images, as they are internally sorted by blurriness and only the best ones are kept anyways. Additionally, the images with a calibration reprojection error above a certain threshold are discarded, therefore it is beneficial to have a large amount of images to start with. 
+
+> Note: in this case temporal synchronization does not matter, as the calibrations are independent from each other. The naming of the frames can also be chosen arbitrarily.
+
+### ⚡ Running Internal Calibration
+
+Once the input images / videos have been prepared accordingly, the internal calibration is performed by running the `calibrate-intrinsics` command from the command line. An example of the command might look like: 
+
+```bash
+calibrate-intrinsics --data_directory <path_to_data_directory> --chessboard_width 11 --chessboard_height 8 --use_videos --sampling_step 30
+```
+
+For more fine-grained control over the process, the follwing parameters are available, with a short explanation of what the purpose of each is:
+
+**Help**
+
+- `-h`: Show a help message listing all the parameters and a hint.
+
+**Required**
+
+- `--chessboard_width`: Number of **internal corners** (not number of squares) in chessboard width.
+- `--chessboard_height`: Number of **internal corners** (not number of squares) in chessboard height.
+
+**Optional**
+
+- `--data_directory`: Path to the data directory containing videos or image folders.
+- `--output_parent_directory`: Path to the directory where the output folder will be created.
+- `--use_videos`: Set this flag to use videos instead of images.
+- `--sampling_step`: Frame sampling rate (e.g., every 45th frame). Used only with `--use_videos`.
+- `--debug`: Show detected corners on the images during calibration.
+
+> Note: the actual size of the individual squares is irrelevant for **internal** calibration (not for **external** calibration though!) as the intrinsic parameters are unitless. For each calibration image, the individual extrinsics (transformation from checkerboard to camera frame) are estimated alongside the global intrinsics. Setting a square size will indeed change the extrinsics; but they are ultimately only needed as an intermediate step and "eat up" any change in the square size. What we are actually interested in - the intrinsics - are thus not affected by any change in square size.
+
+### 📊 Output
+
+The tool will create a result directory at the specified location (see `--output_parent_directory`), with a folder containing camera intrinsics in .json files, each containing a camera intrinsics matrix and distorsion coefficients in the [OpenCV convention](https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html).
+
+```plaintext
+output_parent_directory/
+└── camera_intrinsics/
+    ├── <camera_name_1>_intrinsics.json
+    ├── <camera_name_2>_intrinsics.json
+    └── ...
+```
+Additionally, the reprojection error for each camera calibration is printed to the command line. This can be useful for gauging the quality of the calibration. 
+
+> Note: the achievable reprojection error depends on a lot of factors like the image resolution, precision of the setup, image quality, etc. As an example, for a 4k GoPro Camera that is calibrated from video footage of a checkerboard, reprojection errors of around 0.4-0.8 pixels are expected.
+
+
+## 📖 How to Use: `eval-calib`
+
+The package provide a script tool to evaluate a given calibration (= intrinsics + extrinsics) of a multi-camera systems obtained via any calibration method. The inputs of the tool are: 
+
 - **1. Calibration parameters**: intrinsics + extrinsics
 - **2. Evaluation dataset**: synchronized images of a moving calibration pattern (chessboard or ChArUco board)
 
-### **Calibration parameters**
 
+### 📚 Preparation
 
-#### Intrinsics 
-The intrinsics are specified via the path to a folder containing intriniscs in .json files. 
+**Intrinsics**
+
+The intrinsics are specified via the path to a folder containing intriniscs in .json files:
+
 ```plaintext
 camera_intrinsics/
-├── camera1_intrinsics.json
-├── camera2_intrinsics.json
+├── <camera_name_1>_intrinsics.json
+├── <camera_name_2>_intrinsics.json
 └── ...
 ```
-> Intrinsics can be obtained using [calibrate-intrinsics](#calibrate-intrinsics). In this case, the output folder of [calibrate-intrinsics](#calibrate-intrinsics) matches the required format directly.
 
 
-#### Extrinsics 
+**Extrinsics**
+
 The extrinsics are specified via a .json file containing the pose (translation and ZYX euler angles) of each camera.
 
-> Extrinsics can be obtained using either [`calib-board`](https://github.com/tflueckiger/calib-board) or [`calib-proj`](https://github.com/tflueckiger/calib-proj). In both cases, they output a camera_poses.json file matching the required format.
+> Note: Extrinsics can be obtained using either 👉`calib-board` or 👉`calib-proj`. In both cases, they output a camera_poses.json file matching the required format.
 
-### **Evaluation dataset**
 
-> Evaluation dataset: it is essential that the dataset used for evaluation is separate and independent from the calibration dataset to ensure an accurate and unbiased evaluation of the calibration method.
+**Evaluation dataset**
 
-The evaluation dataset consist of synchronized images of a moving calibration pattern (chessboard or ChArUco board). The images must fit the following structure: 
-
+The evaluation dataset consist of synchronized images of a moving calibration pattern (chessboard or ChArUco board); analogous to the data tha is used to find the external calibration. However, it is essential that the dataset used for evaluation is separate and independent from the calibration dataset to ensure an accurate and unbiased evaluation of the calibration method. The dataset images must fit the following structure: 
 
 ```plaintext
 images_directory/
-├── camera1/
+├── <camera_name_1>/
 │   ├── 1.jpg
 │   ├── 2.jpg
 │   └── ...
-├── camera2/
+├── <camera_name_2>/
 │   ├── 1.jpg
 │   ├── 2.jpg
 │   └── ...
-└── cameraN/
-    ├── 1.jpg
-    ├── 2.jpg
-    └── ...
+└── ...
 ```
+> Note: Here, filenames must match across cameras to ensure synchronization (e.g., `1.jpg` in `<camera_name_1>` temporally corresponds exactly to `1.jpg` in `<camera_name_2>`).
 
-- Each subdirectory (`camera1`, `camera2`, ..., `cameraN`) contains images for a single camera.
-- Filenames **must match across cameras** to ensure synchronization (e.g., `1.jpg` in `camera1` corresponds to `1.jpg` in `camera2`).
 
-### How does the evaluation works?
-Individual correspondences between cameras are obtained using the synchronized images of the calibration board. *Individual* correspondences means that membership to boards are not considered. The calibration board is only used to obtain accurate inter-camera correspondences. The evaluation consist of **minimizing the total reprojection error**:
+### ⚡ Running Calibration Evaluation
 
-- First, initial estimates of 3D points are obtained by performing pairwise triangulation between cameras. If a 3D point is calculated multiple times from different camera pairs, the median of these computed coordinates is taken as the initial estimate for that 3D point.
+Individual correspondences between cameras are obtained using the synchronized images of the calibration board. *Individual* correspondences means that membership to boards are not considered. The calibration board is only used to obtain accurate inter-camera correspondences. The evaluation consist of minimizing the total reprojection error:
 
-- Subsequently, the 3D points are refined by minimizing the total reprojection error, **keeping the camera poses fixed during this optimization process**.
+First, initial estimates of 3D points are obtained by performing pairwise triangulation between cameras. If a 3D point is calculated multiple times from different camera pairs, the median of these computed coordinates is taken as the initial estimate for that 3D point. Subsequently, the 3D points are refined by minimizing the total reprojection error, keeping the camera poses fixed during this optimization process.
 
-### Usage
+Once the inputs have been prepared, the evaluation can be run with the following steps:
 
 1. Edit the user interface parameters in `scripts/run_calib_eval.py`:
-   - **Board Detection Parameters**: Configure settings for detecting the calibration pattern.
-   - **Evaluation Parameters**: reprojection error threshold
+   - Board Detection Parameters: Configure settings for detecting the calibration pattern.
+   - Evaluation Parameters: reprojection error threshold
 
-> The reprojection error threshold is used in the iterative filtering of the evaluation algorithm to discard observations that have a corresponding reprojection error higher than the specified threshold. 
+   > Note: The reprojection error threshold is used in the iterative filtering of the evaluation algorithm to discard observations that have a corresponding reprojection error higher than the specified threshold. 
 
 2. Run the script:
 
@@ -181,10 +191,11 @@ Individual correspondences between cameras are obtained using the synchronized i
    python calib_commons/scripts/run_calib_eval.py
    ```
 
-### Output 
+### 📊 Output
 
-The following **evaluation metrics**, per camera and overall, are saved in results/metrics.json: 
-- mean **reprojection error**
+The following evaluation metrics, per camera and overall, are saved in results/metrics.json: 
+
+- mean reprojection error
 - standard deviation of the reprojection error
 - view score of the cameras for the evaluation dataset (score introduced and used by [COLMAP](https://openaccess.thecvf.com/content_cvpr_2016/papers/Schonberger_Structure-From-Motion_Revisited_CVPR_2016_paper.pdf))
 - number of correspondences for each cameras 
@@ -193,14 +204,12 @@ The following **evaluation metrics**, per camera and overall, are saved in resul
 
 > The *track* of an object (=3D) point is the set of cameras in which the point is observed, and for which the observation is conform. 
 
----
 
-## **License**
+## 🎫 License
 
-This project is licensed under the **MIT License**. See the [LICENSE](https://github.com/tflueckiger/calib-board/blob/main/LICENSE) file for details.
+This project is licensed under the **MIT License**. See the [LICENSE](./LICENSE) file for details.
 
----
 
-## **Acknowledgments**
+## 🤝 Acknowledgments
 
 TODO
