@@ -99,6 +99,8 @@ For more fine-grained control over the process, the follwing parameters are avai
 
 **Optional**
 
+- `--error_threshold`: If the individual reprojection error for one frame is larger than this value, the frame is discarded. This can help remove really poor detections that can sometimes occur with cv2. However, do not set too aggressively, as this should only remove outliers and not "harder" calibration views.
+- `--keepfrac_blurriness`: only keep this percentage of the least blurry images. Mainly serves to remove images with motion blur when using frames that are extracted from videos.
 - `--data_directory`: Path to the data directory containing videos or image folders.
 - `--output_parent_directory`: Path to the directory where the output folder will be created.
 - `--use_videos`: Set this flag to use videos instead of images.

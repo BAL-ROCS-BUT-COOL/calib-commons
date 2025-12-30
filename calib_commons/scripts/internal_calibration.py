@@ -95,15 +95,16 @@ def extract_frames_from_video(
     subprocess.run(ffmpeg_cmd, shell=True, check=True)
 
 def calibrate_camera_from_images(
-        images_path,
-        square_size,
-        col,
-        row,
-        debug=True,
-        error_threshold=3,
-        max_frames=150
+        images_path: str,
+        col: int,
+        row: int,
+        error_threshold: float, # in pixels
+        keepfrac_frames: float, # percentage in [0, 1]
+        debug: bool,
     ):
     """Calibrates the camera using chessboard images."""
+    
+    square_size = 1 # arbitrary; internal calibration is independent of the metric size of a calibration board!
     objp = np.zeros((row * col, 3), np.float32)
     objp[:, :2] = np.mgrid[0:col, 0:row].T.reshape(-1, 2) * square_size
 
@@ -117,11 +118,28 @@ def calibrate_camera_from_images(
         print(f"Warning: No images found in {images_path}. Skipping.")
         return None, None, None
 
-    n_frames = min(len(files), max_frames)
+    n_frames = int(keepfrac_frames*len(files)) # only keeps the best keepfrac percentage of images (least blurry)
 
-    # Consider least blurry images
-    files = sorted(files, key=blur_score, reverse=True)[:n_frames]
-
+    print("calculating blur score for all images (this may take a while) ...")
+    # score and rank all images by blurriness; higher values = sharper images, lower values = blurrier image
+    files_blur_scores = np.array([blur_score(F) for F in files]) #
+    ranking = np.argsort(files_blur_scores)[::-1]
+    
+    # only keep the least blurry percentage of images
+    files = [files[idx] for idx in ranking[0:n_frames]]
+    
+    # debug: plot a histogram showing the distribution of blurriness and the resulting cutoff from the percentage
+    if debug is True:
+        counts, bins, _ = plt.hist(files_blur_scores, bins=20, label="blur score histogram")
+        cutoff = (files_blur_scores[ranking][n_frames-1] + files_blur_scores[ranking][n_frames])/2
+        plt.vlines(x=cutoff, ymin=0, ymax=counts.max(), colors="red", label="cutoff")
+        plt.axvspan(bins[0], cutoff, color="red", alpha=0.1, zorder=0)
+        plt.title("blur score distribution and cutoff value")
+        plt.xlabel("blur score (binned)")
+        plt.ylabel("counts")
+        plt.legend()
+        plt.show()
+    
     for file_path in tqdm(files, desc="Processing images"):
         img = cv2.imread(file_path)
         if img is None:
@@ -156,18 +174,24 @@ def calibrate_camera_from_images(
 
     print(f"Detected chessboard patterns in {len(objpoints)} out of {len(files)} images.")
 
+    print(f"determining camera intrinsics (this may take a while!) ...")
     ret, mtx, dist, _, _, _, _, perViewError = cv2.calibrateCameraExtended(objpoints, imgpoints, gray.shape[::-1], None, None)
+    print(f"initial calibration with reproj error: {ret:.2f} [px]")
 
     if debug:
-        plt.hist(perViewError)
-        plt.title("Reprojection Errors per View")
+        counts, bins, _ = plt.hist(perViewError, bins=20, label="reprojection error histogram")
+        cutoff = error_threshold
+        plt.vlines(x=cutoff, ymin=0, ymax=counts.max(), colors="red", label="cutoff")
+        plt.axvspan(cutoff, max(bins[-1], cutoff+0.1), color="red", alpha=0.1, zorder=0)
+        plt.title("per-view reprojection erorrs distribution and cutoff")
         plt.xlabel("Error (pixels)")
         plt.ylabel("Frequency")
+        plt.legend()
         plt.show()
 
     while np.any(perViewError > error_threshold):
         keep = np.where(perViewError <= error_threshold)[0]
-        print(f"Found {len(objpoints) - len(keep)} outlier(s), rerunning calibration")
+        print(f"Found {len(objpoints) - len(keep)} outlier(s). removed them and now rerunning calibration")
         objpoints = [objpoints[i] for i in keep]
         imgpoints = [imgpoints[i] for i in keep]
         
@@ -176,21 +200,51 @@ def calibrate_camera_from_images(
 
         ret, mtx, dist, _, _, _, _, perViewError = cv2.calibrateCameraExtended(objpoints, imgpoints, gray.shape[::-1], None, None)
 
-    print(f"Camera calibrated with reprojection error (RMSE): {ret:.2f} [pix]")
+    print(f"Camera calibrated with reprojection error (RMSE): {ret:.2f} [px]")
 
     return ret, mtx, dist
 
 def main():
     """Main function to run the camera calibration process."""
     parser = argparse.ArgumentParser(description="Camera calibration script using videos or images.")
-    parser.add_argument("--use_videos", action="store_true", help="Set this flag to use videos instead of images.")
-    parser.add_argument("--data_directory", type=str, default=None, help="Path to the data directory containing videos or image folders.")
-    parser.add_argument("--output_parent_directory", type=str, default=None, help="Path to the directory where the output folder will be created.")
-    parser.add_argument("--square_size", type=float, required=True, help="Size of a chessboard square in meters.")
-    parser.add_argument("--chessboard_width", type=int, required=True, help="Number of inner corners in chessboard width.")
-    parser.add_argument("--chessboard_height", type=int, required=True, help="Number of inner corners in chessboard height.")
-    parser.add_argument("--sampling_step", type=int, default=45, help="Frame sampling rate (e.g., every 45th frame). Used only with --use_videos.")
-    parser.add_argument("--debug", action="store_true", help="Show detected corners on the images during calibration.")
+    
+    parser.add_argument(
+        "--chessboard_width", type=int, required=True, 
+        help="Number of inner corners in chessboard width."
+    )
+    parser.add_argument(
+        "--chessboard_height", type=int, required=True, 
+        help="Number of inner corners in chessboard height."
+    )
+    
+    parser.add_argument(
+        "--use_videos", action="store_true", 
+        help="Set this flag to use videos instead of images."
+    )
+    parser.add_argument(
+        "--data_directory", type=str, default=None, 
+        help="Path to the data directory containing videos / image folders."
+    )
+    parser.add_argument(
+        "--output_parent_directory", type=str, default=None, 
+        help="Path to the directory where the output folder will be created."
+    )
+    parser.add_argument(
+        "--sampling_step", type=int, default=45, 
+        help="Frame sampling rate (e.g., every 45th frame). Used only with --use_videos."
+    )
+    parser.add_argument(
+        "--debug", action="store_true", default=False,
+        help="Show detected corners on the images during calibration"
+    )
+    parser.add_argument(
+        "--error_threshold", type=float, default=1.0,
+        help="if the individual reprojection error for one frame is larger than this value, the frame is discarded. do not set too aggressively! This can help remove really poor detections that can sometimes occur with cv2."
+    )
+    parser.add_argument(
+        "--keepfrac_blurriness", type=float, default=0.5,
+        help="[0.0, 1.0] only keep this percentage of the least blurry images. Mainly serves to remove images with motion blur when using frames that are extracted from videos."
+    )
 
     args = parser.parse_args()
 
@@ -246,9 +300,10 @@ def main():
         try:
             ret, mtx, dist = calibrate_camera_from_images(
                 folder_path,
-                args.square_size,
                 args.chessboard_width,
                 args.chessboard_height,
+                args.error_threshold,
+                args.keepfrac_blurriness,
                 args.debug
             )
             if ret is not None:
