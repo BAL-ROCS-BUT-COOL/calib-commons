@@ -15,15 +15,14 @@ from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 import os
 
 
-
 MODIFIERS = {SceneType.SYNTHETIC: r"\overline", 
              SceneType.ESTIMATE: r"\hat"}
 
 MARKERS_OBSERVATIONS = {SceneType.SYNTHETIC: '+', 
                        SceneType.ESTIMATE: 'x'}
+
 MARKERS_3D_POINTS = {SceneType.SYNTHETIC: 'o', 
                        SceneType.ESTIMATE: '.'}
-
 
 # XLIM = [-1,1]
 # YLIM = XLIM
@@ -276,10 +275,7 @@ def visualize_2d(scene: Scene = None,
         fig.savefig(save_path, dpi=dpi, bbox_inches='tight')
     if show_fig:
         plt.show(block=False)
-        
-
-
-        
+             
 def plot_reprojections_in_camera(correspondences, 
                              cameraId: idtype,
                              ax, 
@@ -328,10 +324,6 @@ def plot_reprojections_in_camera(correspondences,
         cbar = plt.colorbar(sm, ax=ax)
         cbar.set_label('Reprojection Error')
 
-
-        
-    
-
 def plot_observations_in_camera(correspondences, 
                              cameraId: idtype,
                              ax, 
@@ -355,9 +347,17 @@ def plot_observations_in_camera(correspondences,
             if show_ids:
                 ax.text(observation._2d[0,0], observation._2d[0,1], point_id, color=color, fontsize=10, alpha=1)
 
-  
-
-def plot_scene(scene: Scene, xlim, ylim, zlim, show_ids = True, points_ids = None, colors = None, frustum_scaling=1) -> None: 
+def plot_scene(
+    scene: Scene, 
+    xlim, 
+    ylim, 
+    zlim, 
+    show_ids = True, 
+    points_ids = None, 
+    colors = None, 
+    frustum_scaling=1
+) -> None: 
+    
     mod = MODIFIERS[scene.type]
     marker = MARKERS_3D_POINTS[scene.type]
 
@@ -389,8 +389,6 @@ def plot_scene(scene: Scene, xlim, ylim, zlim, show_ids = True, points_ids = Non
         if show_ids:
             ax.text(x, y, z, str(point.id), color=get_color_from_id(point.id), fontsize=10)
 
-
-
 def plot_reprojection_errors(scene_estimate: Scene, 
                              observations: Correspondences, 
                              show_fig = True,
@@ -421,13 +419,18 @@ def plot_reprojection_errors(scene_estimate: Scene,
     errors_nonconform_per_camera = {}
 
     for camera in scene_estimate.cameras.values(): 
+        
+        errors_conform = compute_reprojections_errors_x_y_in_cam(camera.id, scene_estimate, observations, which="conform")
+        errors_nonconform = compute_reprojections_errors_x_y_in_cam(camera.id, scene_estimate, observations, which="non-conform")
+        
+        # BUGFIX: check whether the cam has any reprojections
+        if len(errors_conform)==0 and len(errors_nonconform)==0:
+            continue
+        
         ax = axs[axIndex]
         axsUsed[axIndex] = True
         axIndex += 1
         
-        errors_conform = compute_reprojections_errors_x_y_in_cam(camera.id, scene_estimate, observations, which="conform")
-        errors_nonconform = compute_reprojections_errors_x_y_in_cam(camera.id, scene_estimate, observations, which="non-conform")
-
         errors_conform_per_camera[camera.id] = np.array(errors_conform)
         errors_nonconform_per_camera[camera.id] = np.array(errors_nonconform)
 
