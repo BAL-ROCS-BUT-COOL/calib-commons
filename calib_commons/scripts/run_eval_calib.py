@@ -62,7 +62,7 @@ correspondences_nparray = detect_board_corners(images_parent_folder=images_paren
                                         charuco_detector=charuco_detector,
                                         columns=checker_columns, 
                                         rows=checker_rows, 
-                                        intrinsics_folder=intrinsics_folder, 
+                                        intrinsics_path=intrinsics_folder, 
                                         undistort=True, 
                                         display=show_detection_images, 
                                         save_images_with_overlayed_detected_corners=save_detection_images)
