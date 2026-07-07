@@ -17,31 +17,101 @@ from calib_commons.viz import visualization
 
 ############################### USER INTERFACE ####################################
 
+import argparse
+import os
+
+parser = argparse.ArgumentParser()
+parser.add_argument(
+    "--test_images_folder",
+    type=str,
+    required=True,
+    default=None,
+    help="Path to the test dataset. Images must be extracted beforehand."
+)
+parser.add_argument(
+    "--out_path",
+    type=str,
+    required=True,
+    default=None,
+    help="Output directory for the reconstructed scene and reprojection metrics."
+)
+parser.add_argument(
+    "--intrinsics_path",
+    type=str,
+    required=True,
+    default=None,
+    help="Path to the camera intrinsics files."
+)
+parser.add_argument(
+    "--camera_poses_file",
+    type=str,
+    default=None,
+    required=True,
+    help="Path to the camera poses to be evaluated."
+)
+parser.add_argument(
+    "--board_type",
+    type=str,
+    default="CHESSBOARD",
+    help="Board type ['CHESSBOARD', 'CHARUCO']. Defaults to CHESSBOARD"
+)
+parser.add_argument(
+    "--rows",
+    type=int,
+    default=17,
+    help="Number of internal rows on the checkerboard or charuco board. Defaults to 17."
+)
+parser.add_argument(
+    "--cols",
+    type=int,
+    default=24,
+    help="Number of internal columns on the checkerboard or charuco board. Defaults to 24."
+)
+parser.add_argument(
+    "--square_size",
+    type=float,
+    default=0.015,
+    help="Square size of the checkerboard or charuco board in meters."
+)
+parser.add_argument(
+    "--threshold",
+    type=float,
+    default=1.0,
+    help="Reprojection error threshold. Defaults to 1."
+)
+
+args = parser.parse_args()
+
 # PATHS
-images_parent_folder = str(Path(r"C:\Users\timfl\Documents\test_boardCal\eval_data"))
-intrinsics_folder = str(Path(r"C:\Users\timfl\Documents\Master Thesis\Final_XP\intrinsics_calibration\output\gopro_240fps"))
-camera_poses_estimate_json_path = Path(r"C:\Users\timfl\OneDrive - ETH Zurich\My_Documents\01_Etudes\Master\Master Thesis\Source\Release\calib-board\results\camera_poses.json")
+images_parent_folder = args.test_images_folder
+intrinsics_folder = args.intrinsics_path
+camera_poses_estimate_json_path = Path(args.camera_poses_file)
+checker_rows = args.rows
+checker_columns = args.cols
+square_size = args.square_size
 
-# PRE-PROCESSING PARAMETERS
-checker_rows = 4 # internal rows
-checker_columns = 6 # internal columns
-square_size = 0.165  # [m]
-
-board_type = BoardType.CHARUCO
-if board_type == BoardType.CHARUCO:
+# BOARD CONFIG
+if args.board_type == "CHESSBOARD":
+    board_type = BoardType.CHESSBOARD
+elif args.board_type == "CHARUCO":
+    board_type = BoardType.CHARUCO
     charuco_marker_size = 0.123
     charuco_dictionary = cv2.aruco.DICT_4X4_100
+else:
+    raise ValueError(f"Board type {args.board_type} not found.")
+
 show_detection_images = False
 save_detection_images = False
 
 
 # CALIBRATION PARAMETERS
+reprojection_error_threshold = args.threshold
 eval_calib_config = CalibEvaluatorConfig(
-    reprojection_error_threshold=1,
+    reprojection_error_threshold=reprojection_error_threshold,
     ba_least_square_ftol=1e-8,
     display=False
 )
-out_folder_eval = Path("results")
+out_folder_eval = Path(args.out_path)
 show_viz = 1
 save_viz = 0
 save_eval_metrics_to_json = 1
