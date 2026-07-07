@@ -125,41 +125,49 @@ Additionally, the reprojection error for each camera calibration is printed to t
 > Note: the achievable reprojection error depends on a lot of factors like the image resolution, precision of the setup, image quality, etc. As an example, for a 4k GoPro Camera that is calibrated from video footage of a checkerboard, reprojection errors of around 0.4-0.8 pixels are expected.
 
 
-## 📖 How to Use: `eval-calib`
+## 📖 How to Use: `run_eval_calib.py`
 
-The package provide a script tool to evaluate a given calibration (= intrinsics + extrinsics) of a multi-camera systems obtained via any calibration method. The inputs of the tool are: 
+The package provides a command-line tool for evaluating the calibration of a multi-camera system. The evaluated calibration consists of:
 
-- **1. Calibration parameters**: intrinsics + extrinsics
-- **2. Evaluation dataset**: synchronized images of a moving calibration pattern (chessboard or ChArUco board)
+1. camera intrinsics,
+2. camera extrinsics,
+3. an independent evaluation dataset containing synchronized images of a moving calibration board.
 
+The evaluation dataset must be separate from the dataset used to estimate the camera poses. This avoids evaluating the calibration on the same observations used during optimization.
 
 ### 📚 Preparation
 
-**Intrinsics**
+#### Camera Intrinsics
 
-The intrinsics are specified via the path to a folder containing intriniscs in .json files:
+The intrinsic parameters must be stored as individual JSON files in one directory:
 
-```plaintext
+```text
 camera_intrinsics/
 ├── <camera_name_1>_intrinsics.json
 ├── <camera_name_2>_intrinsics.json
 └── ...
 ```
 
+The camera identifiers must match the names used in the evaluation dataset and camera-pose file.
 
-**Extrinsics**
+#### Camera Extrinsics
 
-The extrinsics are specified via a .json file containing the pose (translation and ZYX euler angles) of each camera.
+The extrinsic parameters are provided through a JSON file containing the estimated pose of each camera.
 
-> Note: Extrinsics can be obtained using either 👉`calib-board` or 👉`calib-proj`. In both cases, they output a camera_poses.json file matching the required format.
+```text
+camera_poses.json
+```
 
+Compatible camera-pose files can be generated using either `calib-board` or `calib-proj`.
 
-**Evaluation dataset**
+#### Evaluation Dataset
 
-The evaluation dataset consist of synchronized images of a moving calibration pattern (chessboard or ChArUco board); analogous to the data tha is used to find the external calibration. However, it is essential that the dataset used for evaluation is separate and independent from the calibration dataset to ensure an accurate and unbiased evaluation of the calibration method. The dataset images must fit the following structure: 
+The evaluation dataset consists of synchronized images of a moving chessboard or ChArUco board.
 
-```plaintext
-images_directory/
+The images must be extracted before running the evaluation and organized as follows:
+
+```text
+test_images/
 ├── <camera_name_1>/
 │   ├── 1.jpg
 │   ├── 2.jpg
@@ -170,28 +178,87 @@ images_directory/
 │   └── ...
 └── ...
 ```
-> Note: Here, filenames must match across cameras to ensure synchronization (e.g., `1.jpg` in `<camera_name_1>` temporally corresponds exactly to `1.jpg` in `<camera_name_2>`).
 
+Filenames must match across cameras. For example, `1.jpg` must correspond to the same acquisition time in every camera directory.
 
-### ⚡ Running Calibration Evaluation
+### Evaluation Procedure
 
-Individual correspondences between cameras are obtained using the synchronized images of the calibration board. *Individual* correspondences means that membership to boards are not considered. The calibration board is only used to obtain accurate inter-camera correspondences. The evaluation consist of minimizing the total reprojection error:
+Board features are detected independently in the synchronized images. Observations with the same board-point identity and image filename are used to establish inter-camera correspondences.
 
-First, initial estimates of 3D points are obtained by performing pairwise triangulation between cameras. If a 3D point is calculated multiple times from different camera pairs, the median of these computed coordinates is taken as the initial estimate for that 3D point. Subsequently, the 3D points are refined by minimizing the total reprojection error, keeping the camera poses fixed during this optimization process.
+The evaluation proceeds as follows:
 
-Once the inputs have been prepared, the evaluation can be run with the following steps:
+1. Initial 3D points are obtained through pairwise triangulation.
+2. If a point is triangulated from multiple camera pairs, the median of the resulting 3D coordinates is used as its initial estimate.
+3. The 3D points are refined by minimizing the total reprojection error.
+4. The evaluated camera poses remain fixed during this optimization.
+5. Observations with reprojection errors above the configured threshold are iteratively rejected.
 
-1. Edit the user interface parameters in `scripts/run_calib_eval.py`:
-   - Board Detection Parameters: Configure settings for detecting the calibration pattern.
-   - Evaluation Parameters: reprojection error threshold
+The resulting reprojection error measures how consistently the supplied camera calibration explains observations from the independent evaluation dataset.
 
-   > Note: The reprojection error threshold is used in the iterative filtering of the evaluation algorithm to discard observations that have a corresponding reprojection error higher than the specified threshold. 
+### ⚡ Running the Evaluation
 
-2. Run the script:
+Display the available command-line arguments with:
 
-   ```bash
-   python calib_commons/scripts/run_calib_eval.py
-   ```
+```bash
+python .\calib_commons\scripts\run_eval_calib.py -h
+```
+
+```text
+usage: run_eval_calib.py [-h]
+                         --test_images_folder TEST_IMAGES_FOLDER
+                         --out_path OUT_PATH
+                         --intrinsics_path INTRINSICS_PATH
+                         --camera_poses_file CAMERA_POSES_FILE
+                         [--board_type BOARD_TYPE]
+                         [--rows ROWS]
+                         [--cols COLS]
+                         [--square_size SQUARE_SIZE]
+                         [--threshold THRESHOLD]
+```
+
+#### Required Arguments
+
+| Argument               | Description                                                           |
+| ---------------------- | --------------------------------------------------------------------- |
+| `--test_images_folder` | Path to the extracted and synchronized evaluation images              |
+| `--out_path`           | Output directory for the reconstructed scene and reprojection metrics |
+| `--intrinsics_path`    | Path to the directory containing the camera-intrinsics JSON files     |
+| `--camera_poses_file`  | Path to the camera-pose JSON file to evaluate                         |
+
+#### Board Configuration
+
+| Argument        | Description                                                              |
+| --------------- | ------------------------------------------------------------------------ |
+| `--board_type`  | Calibration-board type: `CHESSBOARD` or `CHARUCO`; default: `CHESSBOARD` |
+| `--rows`        | Number of internal board rows; default: `17`                             |
+| `--cols`        | Number of internal board columns; default: `24`                          |
+| `--square_size` | Physical square size in metres                                           |
+
+#### Evaluation Configuration
+
+| Argument      | Description                                            |
+| ------------- | ------------------------------------------------------ |
+| `--threshold` | Reprojection-error threshold in pixels; default: `1.0` |
+
+The threshold is used during iterative filtering. Observations with a reprojection error above this value are rejected.
+
+### Example
+
+```bash
+python .\calib_commons\scripts\run_eval_calib.py \
+    --test_images_folder <path-to-test-images> \
+    --out_path <path-to-output-directory> \
+    --intrinsics_path <path-to-camera-intrinsics> \
+    --camera_poses_file <path-to-camera-poses.json> \
+    --board_type CHESSBOARD \
+    --rows 17 \
+    --cols 24 \
+    --square_size <square-size-in-metres> \
+    --threshold 1.0
+```
+
+The output directory contains the reconstructed evaluation scene and the resulting reprojection-error metrics.
+
 
 ### 📊 Output
 
