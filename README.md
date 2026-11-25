@@ -27,8 +27,8 @@ Note: it is recommended to install this package through the external calibration
 1. Clone the repository:
 
    ```bash
-   git clone https://github.com/BAL-ROCS-BUT-COOL/calib-commons.git
-   cd calib-commons
+   git clone https://github.com/BAL-ORX/camera_calib_common.git
+   cd camera_calib_common
    ```
 
 2. Install the package and its requirements using `pip`:
